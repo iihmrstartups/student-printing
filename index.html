@@ -68,9 +68,11 @@
   .parchment { background:var(--canvas-parchment); }
   .dark { background:var(--surface-tile-1); color:var(--on-dark); }
   .stack { display:flex; flex-direction:column; align-items:center; text-align:center; }
-  .stack h1 + p, .stack h2 + p { margin-top:var(--sm); }
+  .stack h1 + p { margin-top:var(--sm); }
   .dark .t-lead { color:var(--body-muted); }
   .hero { padding-bottom:var(--xxl); }
+  #start { display:flex; flex-direction:column; flex:1; }
+  #start .parchment { flex:1; } /* fills tall screens down to the footer */
   .error { padding:var(--lg) 0; }
   .error .wrap { display:flex; justify-content:center; gap:var(--sm); }
   .error .icon { margin-top:2px; }
@@ -165,6 +167,7 @@
     .t-hero, .t-display { font-size:34px; }
     .t-lead { font:400 17px/1.47 var(--text); letter-spacing:-.374px; }
     .hero { padding:var(--xxl) 0 var(--xl); }
+    .hero .t-lead { font:400 14px/1.43 var(--text); letter-spacing:-.224px; } /* caption */
     .hero + .tile { padding-top:var(--xl); }
     .sticky-bar { padding:0 var(--md); }
     .ticket { width:160px; margin-bottom:var(--xl); }
@@ -265,11 +268,6 @@
           accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
       </div>
     </div>
-  </div></section>
-
-  <section class="tile dark"><div class="wrap stack">
-    <h2 class="t-display">Files deleted after printing.</h2>
-    <p class="t-lead">A4 · Black and white</p>
   </div></section>
 </main>
 

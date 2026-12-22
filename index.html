@@ -54,6 +54,7 @@
   /* ---------- navigation ---------- */
   .global-nav { position:sticky; top:0; z-index:3; background:var(--surface-black); color:var(--on-dark); }
   .global-nav .wrap { display:flex; align-items:center; justify-content:space-between; height:44px; }
+  .org { text-align:center; white-space:nowrap; }
   .sub-nav { position:sticky; top:44px; z-index:3; background:var(--frosted); border-bottom:1px solid var(--soft-line);
              -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); }
   .sub-nav .wrap { display:flex; align-items:center; justify-content:space-between; gap:var(--sm); height:52px; }
@@ -196,7 +197,7 @@
 </svg>
 
 <div class="global-nav t-nav"><div class="wrap">
-  <svg class="icon" aria-hidden="true"><use href="#i-printer"/></svg>IIHMR Startups
+  <svg class="icon" aria-hidden="true"><use href="#i-printer"/></svg><span id="org" class="org">IIHMR Startups</span>
 </div></div>
 <header class="sub-nav"><div class="wrap">
   <span class="t-tagline">Print Bot</span>
@@ -604,6 +605,8 @@
   });
   $('file').addEventListener('dragleave', function () { $('upload').classList.remove('drag'); });
   showChoices(); // some browsers keep the choices when the page is reopened
+  // Keeps the name in the top bar centred over the printer status, whose width changes with its text.
+  new ResizeObserver(function () { $('org').style.minWidth = $('printer').offsetWidth + 'px'; }).observe($('printer'), { box: 'border-box' });
 
   $('file').addEventListener('change', onFile);
   $('retry').addEventListener('click', upload);

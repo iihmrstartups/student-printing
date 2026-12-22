@@ -42,8 +42,7 @@
   .choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
   .choices span { display:flex; align-items:center; justify-content:center; min-height:50px; padding:6px 8px;
                   text-align:center; background:#fff; border:2px solid #7d8899; border-radius:12px; }
-  .choices input:checked + span { border-color:var(--blue); background:#e9effd; color:var(--blue-dark); font-weight:700; }
-  .choices input:checked + span::before { content:"\2713"; margin-right:7px; }
+  .choices input:checked + span { border-color:var(--blue); background:var(--blue); color:#fff; font-weight:700; }
   .choices input:focus-visible + span { outline:4px solid #f5a623; outline-offset:2px; }
   .note { margin:6px 0 0; font-size:16px; }
   .facts { margin:18px 0 0; padding:0 0 0 20px; }
@@ -113,7 +112,7 @@
     <button id="again" type="button" hidden>Print another file</button>
   </section>
 </main>
-<footer>Made by yours truly, Shivam, for IIHMR Startups</footer>
+<footer>Made by Yours truly<br>Shivam Verma for IIHMR Startups</footer>
 
 <script>
 (function () {

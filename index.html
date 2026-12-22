@@ -32,6 +32,17 @@
   .upload:focus-within { outline:4px solid #f5a623; outline-offset:3px; }
   .upload.disabled { background:#69748a; cursor:not-allowed; }
   .upload.disabled input { cursor:not-allowed; }
+  fieldset { border:0; padding:0; margin:0 0 16px; min-width:0; }
+  legend { padding:0; margin:0 0 6px; font-weight:600; }
+  .choices { display:flex; gap:10px; }
+  .choices label { position:relative; flex:1; }
+  .choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+  .choices span { display:flex; align-items:center; justify-content:center; min-height:50px; padding:6px 8px;
+                  text-align:center; background:#fff; border:2px solid #7d8899; border-radius:12px; }
+  .choices input:checked + span { border-color:var(--blue); background:#e9effd; color:var(--blue-dark); font-weight:700; }
+  .choices input:checked + span::before { content:"\2713"; margin-right:7px; }
+  .choices input:focus-visible + span { outline:4px solid #f5a623; outline-offset:2px; }
+  .note { margin:6px 0 0; font-size:16px; }
   .facts { margin:18px 0 0; padding:0 0 0 20px; }
   .facts li { margin:0 0 6px; }
   .error { border:2px solid var(--bad); background:#fff5f4; border-radius:12px; padding:14px 16px; margin:0 0 16px; }
@@ -57,6 +68,21 @@
 
   <section id="start">
     <div id="error" class="error" role="alert" hidden></div>
+    <fieldset>
+      <legend>Sides</legend>
+      <div class="choices">
+        <label><input type="radio" name="sides" value="one" autocomplete="off" checked><span>One side</span></label>
+        <label><input type="radio" name="sides" value="both" autocomplete="off"><span>Both sides</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Size</legend>
+      <div class="choices">
+        <label><input type="radio" name="size" value="fit" autocomplete="off" checked><span>Fit to page</span></label>
+        <label><input type="radio" name="size" value="actual" autocomplete="off"><span>Actual size</span></label>
+      </div>
+      <p id="sizeNote" class="note soft" hidden>Pages larger than A4 will be cut off. Photos always fit the page.</p>
+    </fieldset>
     <label id="upload" class="upload disabled">
       <b>Upload a file</b>
       <span id="hint">It prints as soon as you choose it</span>
@@ -65,7 +91,7 @@
     </label>
     <ul class="facts soft">
       <li>PDF, Word, JPG or PNG, up to 10 MB</li>
-      <li>A4, black and white, single-sided</li>
+      <li>A4, black and white</li>
       <li>Your file is deleted after printing</li>
     </ul>
   </section>
@@ -99,10 +125,11 @@
   var SAVED = 'studentPrintingJob';
 
   var view = 'start';     // start, upload, status, finished
-  var job = null;         // { id, data }
+  var job = null;         // { id, data, sides, size }
   var timer = null;
 
   function $(id) { return document.getElementById(id); }
+  function chosen(name) { return document.querySelector('input[name=' + name + ']:checked').value; }
   function show(id, on) { $(id).hidden = !on; }
 
   // Sends no Google cookies, so it works however many accounts the browser is signed in to.
@@ -250,9 +277,10 @@
     if (!file || view !== 'start') return;
     view = 'upload';
     clearTimeout(timer);
+    var sides = chosen('sides'), size = chosen('size');
     showProgress('Preparing your file', 'Keep this page open.', { busy: true });
     prepare(file).then(function (data) {
-      job = { id: newId(), data: data };
+      job = { id: newId(), data: data, sides: sides, size: size };
       remember(job.id);
       upload();
     }, function (err) {
@@ -263,7 +291,7 @@
   function upload() {
     view = 'upload';
     showProgress('Uploading', 'Keep this page open. Word files take a little longer.', { busy: true });
-    call('submit', { jobId: job.id, data: job.data }, UPLOAD_WAIT).then(function (r) {
+    call('submit', { jobId: job.id, data: job.data, sides: job.sides, size: job.size }, UPLOAD_WAIT).then(function (r) {
       if (r.ok && r.found) return follow(r);
       if (r.code === 'server') return uploadFailed(r.message);
       showStart(r.message || 'Something went wrong. Please try again.');
@@ -337,6 +365,9 @@
     if (view === 'start') later(checkPrinter, 0);
   });
 
+  document.querySelectorAll('input[name=size]').forEach(function (input) {
+    input.addEventListener('change', function () { show('sizeNote', chosen('size') === 'actual'); });
+  });
   $('file').addEventListener('change', onFile);
   $('retry').addEventListener('click', upload);
   $('again').addEventListener('click', function () { showStart(); });

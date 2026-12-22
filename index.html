@@ -30,6 +30,7 @@
             min-height:170px; border-radius:14px; background:var(--blue); color:#fff; text-align:center;
             padding:20px; cursor:pointer; }
   .upload b { font-size:26px; }
+  .upload span:empty { display:none; }
   .upload:active { background:var(--blue-dark); }
   .upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }
   .upload:focus-within { outline:4px solid #f5a623; outline-offset:3px; }
@@ -44,9 +45,9 @@
                   text-align:center; background:#fff; border:2px solid #7d8899; border-radius:12px; }
   .choices input:checked + span { border-color:var(--blue); background:var(--blue); color:#fff; font-weight:700; }
   .choices input:focus-visible + span { outline:4px solid #f5a623; outline-offset:2px; }
-  .note { margin:6px 0 0; font-size:16px; }
-  .facts { margin:18px 0 0; padding:0 0 0 20px; }
-  .facts li { margin:0 0 6px; }
+  .note { margin:6px 0 0; font-size:14px; }
+  .facts { margin:16px 0 0; padding:0 0 0 18px; font-size:14px; }
+  .facts li { margin:0 0 4px; }
   .error { border:2px solid var(--bad); background:#fff5f4; border-radius:12px; padding:14px 16px; margin:0 0 16px; }
   .ticket { font-size:72px; line-height:1; font-weight:750; margin:4px 0 18px; font-variant-numeric:tabular-nums; }
   .state { font-size:24px; font-weight:700; margin:0 0 4px; }
@@ -87,7 +88,7 @@
     </fieldset>
     <label id="upload" class="upload disabled">
       <b>Upload a file</b>
-      <span id="hint">It prints as soon as you choose it</span>
+      <span id="hint"></span>
       <input id="file" type="file" disabled
         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
     </label>
@@ -178,7 +179,7 @@
     var p = $('printer');
     p.className = 'printer ' + (online ? 'on' : 'off');
     p.textContent = online ? 'Printer is ready' : 'Printer is offline';
-    $('hint').textContent = online ? 'It prints as soon as you choose it' : 'Not available until the printer is back';
+    $('hint').textContent = online ? '' : 'Not available until the printer is back';
     $('file').disabled = !online;
     $('upload').classList.toggle('disabled', !online);
   }

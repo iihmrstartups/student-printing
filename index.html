@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Student printing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; connect-src https://script.google.com https://script.googleusercontent.com">
+<style>
+  :root { --ink:#17202e; --soft:#525d6e; --line:#d9dfe8; --blue:#1d4fd7; --blue-dark:#163ca6;
+          --good:#17703b; --bad:#b3261e; --page:#f3f6fb; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--page); color:var(--ink);
+         font:17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:460px; margin:0 auto; padding:28px 20px 40px; }
+  h1 { font-size:28px; line-height:1.2; margin:0 0 6px; }
+  p { margin:0 0 12px; }
+  .soft { color:var(--soft); }
+  .printer { display:flex; align-items:center; gap:10px; margin:0 0 20px; font-weight:600; }
+  .printer::before { content:""; width:12px; height:12px; border-radius:50%; background:#8a94a3; flex:none; }
+  .printer.on::before { background:var(--good); }
+  .printer.off { color:var(--bad); }
+  .printer.off::before { background:var(--bad); border-radius:2px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px; }
+  .upload { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            min-height:170px; border-radius:14px; background:var(--blue); color:#fff; text-align:center;
+            padding:20px; cursor:pointer; }
+  .upload b { font-size:26px; }
+  .upload:active { background:var(--blue-dark); }
+  .upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }
+  .upload:focus-within { outline:4px solid #f5a623; outline-offset:3px; }
+  .upload.disabled { background:#69748a; cursor:not-allowed; }
+  .upload.disabled input { cursor:not-allowed; }
+  .facts { margin:18px 0 0; padding:0 0 0 20px; }
+  .facts li { margin:0 0 6px; }
+  .error { border:2px solid var(--bad); background:#fff5f4; border-radius:12px; padding:14px 16px; margin:0 0 16px; }
+  .ticket { font-size:72px; line-height:1; font-weight:750; margin:4px 0 18px; font-variant-numeric:tabular-nums; }
+  .state { font-size:24px; font-weight:700; margin:0 0 4px; }
+  .state.good { color:var(--good); }
+  .state.bad { color:var(--bad); }
+  .bar { height:6px; border-radius:3px; background:#dfe6f3; overflow:hidden; margin:18px 0 0; }
+  .bar i { display:block; width:35%; height:100%; background:var(--blue); border-radius:3px; animation:slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform:translateX(-100%); } to { transform:translateX(290%); } }
+  @media (prefers-reduced-motion:reduce) { .bar i { animation:none; width:100%; opacity:.5; } }
+  button { width:100%; min-height:54px; margin-top:20px; border:0; border-radius:12px; background:var(--blue);
+           color:#fff; font-family:inherit; font-size:18px; font-weight:600; cursor:pointer; }
+  button:active { background:var(--blue-dark); }
+  button:focus-visible { outline:4px solid #f5a623; outline-offset:3px; }
+  button.plain { background:#fff; color:var(--blue); border:2px solid var(--blue); margin-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Student printing</h1>
+  <p id="printer" class="printer" role="status">Checking the printer</p>
+
+  <section id="start">
+    <div id="error" class="error" role="alert" hidden></div>
+    <label id="upload" class="upload disabled">
+      <b>Upload a file</b>
+      <span id="hint">It prints as soon as you choose it</span>
+      <input id="file" type="file" disabled
+        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    </label>
+    <ul class="facts soft">
+      <li>PDF, Word, JPG or PNG, up to 10 MB</li>
+      <li>A4, black and white, single-sided</li>
+      <li>Your file is deleted after printing</li>
+    </ul>
+  </section>
+
+  <section id="progress" class="card" hidden>
+    <div id="ticketBox" hidden>
+      <div class="soft">Your ticket number</div>
+      <div id="ticket" class="ticket"></div>
+    </div>
+    <div aria-live="polite">
+      <p id="state" class="state"></p>
+      <p id="detail" class="soft"></p>
+    </div>
+    <div id="bar" class="bar"><i></i></div>
+    <button id="retry" type="button" hidden>Try again</button>
+    <button id="again" type="button" hidden>Print another file</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  // The Apps Script web app. It changes only if someone makes a new deployment.
+  var API = 'https://script.google.com/macros/s/AKfycbwLBsFRyupzEvneAGMhkauWBjnXAXDQhO61wX4KIBUAQD9ucTdkOXxMx-Fu1IJb8x4M_w/exec';
+  var MAX_BYTES = 10 * 1024 * 1024;
+  var MAX_PHOTO_BYTES = 40 * 1024 * 1024; // before it is made smaller
+  var PHOTO_SIDE = 2400;                  // enough for a sharp A4 page
+  var UPLOAD_WAIT = 150000;
+  var STATUS_EVERY = 5000;
+  var PRINTER_EVERY = 30000;
+  var SAVED = 'studentPrintingJob';
+
+  var view = 'start';     // start, upload, status, finished
+  var job = null;         // { id, data }
+  var timer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function show(id, on) { $(id).hidden = !on; }
+
+  // Sends no Google cookies, so it works however many accounts the browser is signed in to.
+  // text/plain avoids a preflight request, which Apps Script cannot answer.
+  function call(action, fields, wait) {
+    var stop = new AbortController();
+    var t = setTimeout(function () { stop.abort(); }, wait || 30000);
+    return fetch(API, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action: action }, fields)),
+      signal: stop.signal
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r.error) throw new Error(r.error);
+      return r;
+    }).finally(function () { clearTimeout(t); });
+  }
+
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    var h = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    return h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  }
+
+  // Lets a reloaded page find its ticket. Some browsers block storage; printing still works.
+  function remember(id) {
+    try {
+      if (id) sessionStorage.setItem(SAVED, id); else sessionStorage.removeItem(SAVED);
+    } catch (e) { console.warn('Storage is not available'); }
+  }
+  function remembered() {
+    try { return sessionStorage.getItem(SAVED); } catch (e) { return null; }
+  }
+
+  function later(fn, ms) { clearTimeout(timer); timer = setTimeout(fn, ms); }
+
+  /* ---------- screens ---------- */
+
+  function showPrinter(online) {
+    var p = $('printer');
+    p.className = 'printer ' + (online ? 'on' : 'off');
+    p.textContent = online ? 'Printer is ready' : 'Printer is offline';
+    $('hint').textContent = online ? 'It prints as soon as you choose it' : 'Not available until the printer is back';
+    $('file').disabled = !online;
+    $('upload').classList.toggle('disabled', !online);
+  }
+
+  function showStart(message) {
+    view = 'start';
+    job = null;
+    remember(null);
+    $('file').value = '';
+    show('start', true);
+    show('progress', false);
+    show('error', !!message);
+    $('error').textContent = message || '';
+    checkPrinter();
+  }
+
+  function showProgress(state, detail, options) {
+    options = options || {};
+    show('start', false);
+    show('progress', true);
+    // Only touch changed text, so screen readers do not repeat it.
+    if ($('state').textContent !== state) $('state').textContent = state;
+    if ($('detail').textContent !== detail) $('detail').textContent = detail;
+    $('state').className = 'state ' + (options.tone || '');
+    show('bar', !!options.busy);
+    show('retry', !!options.retry);
+    show('again', !!options.again);
+    $('again').className = options.retry ? 'plain' : '';
+    $('again').textContent = options.again || '';
+    show('ticketBox', !!options.ticket);
+    if (options.ticket) $('ticket').textContent = options.ticket;
+  }
+
+  function checkPrinter() {
+    if (view !== 'start') return;
+    if (document.hidden) return later(checkPrinter, PRINTER_EVERY);
+    call('printer').then(function (r) {
+      if (view === 'start') showPrinter(r.online);
+    }, function () {
+      if (view !== 'start') return;
+      $('printer').className = 'printer';
+      $('printer').textContent = 'Cannot reach the printing service. Check your internet.';
+    }).then(function () {
+      if (view === 'start') later(checkPrinter, PRINTER_EVERY);
+    });
+  }
+
+  /* ---------- choosing and preparing a file ---------- */
+
+  function readBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result).split(',')[1] || ''); };
+      r.onerror = function () { reject(new Error('This file could not be read. Choose it again.')); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function shrinkPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var bad = new Error('This photo could not be opened. Try a different JPG or PNG.');
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onerror = function () { URL.revokeObjectURL(url); reject(bad); };
+      img.onload = function () {
+        var scale = Math.min(1, PHOTO_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; // see-through PNG areas print white, not black
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(bad); }, 'image/jpeg', 0.85);
+      };
+      img.src = url;
+    });
+  }
+
+  function prepare(file) {
+    var isPhoto = /\.(jpe?g|png)$/i.test(file.name) || /^image\/(jpeg|png)$/.test(file.type);
+    var isDocument = /\.(pdf|docx?)$/i.test(file.name) || file.type === 'application/pdf';
+    if (!isPhoto && !isDocument) {
+      return Promise.reject(new Error('This file type cannot be printed. Use a PDF, Word file, JPG or PNG.'));
+    }
+    if (file.size === 0) return Promise.reject(new Error('This file is empty. Choose another file.'));
+    if (file.size > (isPhoto ? MAX_PHOTO_BYTES : MAX_BYTES)) {
+      return Promise.reject(new Error('This file is ' + (file.size / 1048576).toFixed(1) +
+        ' MB. The limit is ' + (isPhoto ? 40 : 10) + ' MB. Make it smaller, then try again.'));
+    }
+    return (isPhoto ? shrinkPhoto(file) : Promise.resolve(file)).then(readBase64);
+  }
+
+  /* ---------- uploading ---------- */
+
+  function onFile() {
+    var file = $('file').files[0];
+    if (!file || view !== 'start') return;
+    view = 'upload';
+    clearTimeout(timer);
+    showProgress('Preparing your file', 'Keep this page open.', { busy: true });
+    prepare(file).then(function (data) {
+      job = { id: newId(), data: data };
+      remember(job.id);
+      upload();
+    }, function (err) {
+      showStart(err.message);
+    });
+  }
+
+  function upload() {
+    view = 'upload';
+    showProgress('Uploading', 'Keep this page open. Word files take a little longer.', { busy: true });
+    call('submit', { jobId: job.id, data: job.data }, UPLOAD_WAIT).then(function (r) {
+      if (r.ok && r.found) return follow(r);
+      if (r.code === 'server') return uploadFailed(r.message);
+      showStart(r.message || 'Something went wrong. Please try again.');
+      if (r.code === 'offline') showPrinter(false);
+    }, function () {
+      // The answer was lost, but the file may have arrived. Ask before offering a retry.
+      call('status', { jobId: job.id }).then(function (r) {
+        if (r.found) follow(r); else uploadFailed();
+      }, function () { uploadFailed(); });
+    });
+  }
+
+  function uploadFailed(message) {
+    view = 'finished';
+    showProgress('Upload failed', message || 'Check your internet, then try again. It will not print twice.',
+      { tone: 'bad', retry: true, again: 'Choose a different file' });
+  }
+
+  /* ---------- following the job ---------- */
+
+  function follow(r) {
+    if (job) job.data = null;
+    view = 'status';
+    render(r);
+  }
+
+  function render(r) {
+    var printer = $('printer');
+    printer.className = 'printer ' + (r.online ? 'on' : 'off');
+    printer.textContent = r.online ? 'Printer is on' : 'Printer is offline';
+
+    if (r.status === 'Printed') {
+      view = 'finished';
+      remember(null);
+      showProgress('Done', 'Collect your pages from the printer.',
+        { tone: 'good', ticket: r.ticket, again: 'Print another file' });
+    } else if (r.status === 'Failed') {
+      view = 'finished';
+      remember(null);
+      showProgress('Failed', r.message || 'This file could not be printed.',
+        { tone: 'bad', ticket: r.ticket, again: 'Upload a file' });
+    } else if (r.status === 'Printing') {
+      showProgress('Printing', r.online ? 'Your pages are on their way.'
+        : 'The printer has gone offline. Check it for your pages, or ask for help.',
+        { ticket: r.ticket, busy: r.online });
+    } else {
+      showProgress('Queued', !r.online ? 'The printer has gone offline. Your file will print when it is back.'
+        : r.ahead === 0 ? 'Your file is next.'
+        : r.ahead === 1 ? '1 file is ahead of yours.' : r.ahead + ' files are ahead of yours.',
+        { ticket: r.ticket, busy: r.online });
+    }
+    if (view === 'status') later(poll, STATUS_EVERY);
+  }
+
+  function poll() {
+    if (view !== 'status') return;
+    if (document.hidden) return; // resumes on visibilitychange
+    call('status', { jobId: job.id }).then(function (r) {
+      if (view !== 'status') return;
+      if (r.found) render(r); else showStart('That print job was not found. Please upload your file again.');
+    }, function () {
+      if (view !== 'status') return;
+      $('detail').textContent = 'Cannot get an update. Check your internet. Your file was received.';
+      later(poll, STATUS_EVERY);
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    if (view === 'status') later(poll, 0);
+    if (view === 'start') later(checkPrinter, 0);
+  });
+
+  $('file').addEventListener('change', onFile);
+  $('retry').addEventListener('click', upload);
+  $('again').addEventListener('click', function () { showStart(); });
+
+  var old = remembered();
+  if (old) {
+    job = { id: old, data: null };
+    call('status', { jobId: old }).then(function (r) {
+      if (r.found) follow(r); else showStart();
+    }, function () { showStart(); });
+  } else {
+    checkPrinter();
+  }
+})();
+</script>
+</body>
+</html>

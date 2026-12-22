@@ -53,7 +53,7 @@
 
   /* ---------- navigation ---------- */
   .global-nav { position:sticky; top:0; z-index:3; background:var(--surface-black); color:var(--on-dark); }
-  .global-nav .wrap { display:flex; align-items:center; gap:var(--xs); height:44px; }
+  .global-nav .wrap { display:flex; align-items:center; justify-content:space-between; height:44px; }
   .sub-nav { position:sticky; top:44px; z-index:3; background:var(--frosted); border-bottom:1px solid var(--soft-line);
              -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); }
   .sub-nav .wrap { display:flex; align-items:center; justify-content:space-between; gap:var(--sm); height:52px; }
@@ -72,7 +72,7 @@
   .dark .t-lead { color:var(--body-muted); }
   .hero { padding-bottom:var(--xxl); }
   #start { display:flex; flex-direction:column; flex:1; }
-  #start .parchment { flex:1; } /* fills tall screens down to the footer */
+  #start .parchment { flex:1; padding-bottom:0; } /* fills tall screens; the footer below brings its own space */
   .error { padding:var(--lg) 0; }
   .error .wrap { display:flex; justify-content:center; gap:var(--sm); }
   .error .icon { margin-top:2px; }
@@ -170,6 +170,7 @@
     .hero .t-lead { font:400 14px/1.43 var(--text); letter-spacing:-.224px; } /* caption */
     .hero + .tile { padding-top:var(--xl); }
     .sticky-bar { padding:0 var(--md); }
+    footer { padding:var(--xl) 0; }
     .ticket { width:160px; margin-bottom:var(--xl); }
   }
   @media (max-width:419px) { .t-hero, .t-display { font-size:28px; } .ticket .t-hero { font-size:56px; } }
@@ -291,7 +292,7 @@
 </div></main>
 
 <footer class="t-fine"><div class="wrap stack">
-  <p>Made by Yours truly</p>
+  <p>Made by Yours truly,</p>
   <p>Shivam Verma for IIHMR Startups</p>
 </div></footer>
 

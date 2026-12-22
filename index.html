@@ -5,136 +5,175 @@
 <title>Print Bot</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; connect-src https://script.google.com https://script.googleusercontent.com">
+<meta name="theme-color" content="#000000">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src blob: data:; connect-src https://script.google.com https://script.googleusercontent.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..600&display=swap">
 <style>
-  :root { --ink:#0f172a; --slate:#334155; --soft:#526077; --line:#dbe2ec; --edge:#8290a5; --blue:#2355d6; --blue-dark:#1a43ad;
-          --tint:#e9effd; --good:#15703a; --bad:#b3261e; --page:#f4f6fc; }
-  /* fit() in the script picks the text size and one of three layouts: roomy (no class), compact or tight. */
-  html { font-size:clamp(12px, 4.267vw, 16px); -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  /* ---------- tokens, named as in DESIGN-apple.md ---------- */
+  :root {
+    --primary:#0066cc; --primary-focus:#0071e3; --primary-on-dark:#2997ff;
+    --ink:#1d1d1f; --ink-muted-80:#333333; --ink-muted-48:#7a7a7a;
+    --on-dark:#ffffff; --body-muted:#cccccc;
+    --canvas:#ffffff; --canvas-parchment:#f5f5f7; --surface-pearl:#fafafc;
+    --surface-tile-1:#272729; --surface-black:#000000;
+    --hairline:#e0e0e0; --soft-line:rgba(0,0,0,.08); --frosted:rgba(245,245,247,.8);
+    --product-shadow:rgba(0,0,0,.22) 3px 5px 30px 0;
+
+    --xxs:4px; --xs:8px; --sm:12px; --md:17px; --lg:24px; --xl:32px; --xxl:48px; --section:80px;
+    --r-sm:8px; --r-lg:18px; --r-pill:9999px;
+
+    /* SF Pro on Apple devices, Inter everywhere else (the substitute the spec names) */
+    --display:"SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+    --text:"SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+
+    --gutter:var(--lg); --tile:var(--section);
+  }
+
+  .t-hero    { font:600 56px/1.07 var(--display); letter-spacing:-.28px; }
+  .t-display { font:600 40px/1.1 var(--display); letter-spacing:0; }
+  .t-lead    { font:400 28px/1.14 var(--display); letter-spacing:.196px; }
+  .t-tagline { font:600 21px/1.19 var(--display); letter-spacing:.231px; }
+  .t-strong  { font:600 17px/1.24 var(--text); letter-spacing:-.374px; }
+  .t-body    { font:400 17px/1.47 var(--text); letter-spacing:-.374px; }
+  .t-caption { font:400 14px/1.43 var(--text); letter-spacing:-.224px; }
+  .t-utility { font:400 14px/1.29 var(--text); letter-spacing:-.224px; }
+  .t-nav, .t-fine { font:400 12px/1 var(--text); letter-spacing:-.12px; }
+
+  /* ---------- base ---------- */
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; background:var(--page); color:var(--ink); font:1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  p { margin:0; }
-  .app { display:flex; flex-direction:column; min-height:100vh; min-height:100svh; background:var(--page); }
-  .icon { width:1.375rem; height:1.375rem; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .soft { color:var(--soft); }
-  .small { font-size:max(12px, 0.8125rem); }
-  .hide { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; scroll-padding:112px 0 80px; }
+  body { margin:0; display:flex; flex-direction:column; min-height:100vh; min-height:100svh; background:var(--canvas); color:var(--ink);
+         font:400 17px/1.47 var(--text); letter-spacing:-.374px; -webkit-font-smoothing:antialiased; }
+  h1, h2, p, fieldset { margin:0; padding:0; border:0; min-width:0; }
+  h1, h2 { text-wrap:balance; }
+  .icon { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .wrap { width:100%; max-width:calc(980px + 2 * var(--gutter)); margin:0 auto; padding:0 var(--gutter); }
 
-  header { display:flex; align-items:center; gap:0.75rem; padding:0.75rem 1rem; background:#fff; }
-  .logo { display:grid; place-items:center; width:2.75rem; height:2.75rem; flex:none; border-radius:0.75rem; background:var(--tint); color:var(--blue); }
-  .title { flex:1; min-width:0; }
-  h1 { margin:0; font-size:1.1875rem; line-height:1.25; }
-  .printer { display:flex; align-items:center; gap:0.375rem; flex:none; padding:0.25rem 0.75rem; border-radius:99px;
-             background:#e8ecf3; color:var(--slate); font-size:max(12px, 0.875rem); font-weight:700; }
-  .printer::before { content:""; width:1rem; height:1rem; background:center/contain no-repeat;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
-  .printer.on { background:#dcf5e4; color:var(--good); }
-  .printer.on::before, .state.good::before {
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315703a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.5l2.8 2.8L16 9.5'/%3E%3C/svg%3E"); }
-  .printer.off { background:#fde8e6; color:var(--bad); }
-  .printer.off::before, .state.bad::before {
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b3261e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.01'/%3E%3C/svg%3E"); }
+  /* ---------- navigation ---------- */
+  .global-nav { position:sticky; top:0; z-index:3; background:var(--surface-black); color:var(--on-dark); }
+  .global-nav .wrap { display:flex; align-items:center; gap:var(--xs); height:44px; }
+  .sub-nav { position:sticky; top:44px; z-index:3; background:var(--frosted); border-bottom:1px solid var(--soft-line);
+             -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); }
+  .sub-nav .wrap { display:flex; align-items:center; justify-content:space-between; gap:var(--sm); height:52px; }
+  .printer { display:flex; align-items:center; gap:var(--xs); white-space:nowrap; }
+  .printer .icon { display:none; }
+  .printer.on .ok, .printer.off .warn { display:block; }
+  .printer.off { padding:var(--xs) 15px; border-radius:var(--r-sm); background:var(--ink); color:var(--on-dark); } /* button-dark-utility */
 
-  main, #start { display:flex; flex-direction:column; flex:1; }
-  main { padding:0.875rem 1rem; }
-  #start { gap:0.75rem; }
-  .card { background:#fff; border:1px solid #e6ebf4; border-radius:1rem; padding:0.875rem; }
-  .error { border:2px solid var(--bad); background:#fff5f4; border-radius:0.875rem; padding:0.75rem 0.875rem; }
+  /* ---------- tiles ---------- */
+  .tile { padding:var(--tile) 0; }
+  .light { background:var(--canvas); }
+  .parchment { background:var(--canvas-parchment); }
+  .dark { background:var(--surface-tile-1); color:var(--on-dark); }
+  .stack { display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .stack h1 + p, .stack h2 + p { margin-top:var(--sm); }
+  .dark .t-lead { color:var(--body-muted); }
+  .hero { padding-bottom:var(--xxl); }
+  .error { padding:var(--lg) 0; }
+  .error .wrap { display:flex; justify-content:center; gap:var(--sm); }
+  .error .icon { margin-top:2px; }
 
-  fieldset { border:0; padding:0; margin:0; min-width:0; }
-  legend, .step { display:block; padding:0; margin:0 0 0.625rem; line-height:1.25; font-weight:600; color:var(--slate); }
-  legend b, .step b { color:var(--blue); font-weight:700; }
-  #flipBox { margin-top:0.75rem; }
-  .tip { margin-left:0.375rem; font-weight:400; }
-  .size { margin-top:0.875rem; padding-top:0.875rem; border-top:1px solid var(--line); }
-  .choices { display:flex; gap:0.625rem; }
-  .choices label { position:relative; flex:1; min-width:0; }
-  .choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
-  .choices span { display:flex; align-items:center; justify-content:center; gap:0.5rem; min-height:max(44px, 2.875rem); padding:0.25rem 0.5rem;
-                  text-align:center; line-height:1.2; font-weight:600; color:var(--slate); background:#fff; border:1px solid var(--edge); border-radius:0.75rem; }
-  .choices.tall span { flex-direction:column; gap:0.25rem; min-height:4.25rem; }
-  .choices input:checked + span { border-color:var(--blue); background:var(--blue); color:#fff; }
-  .choices input:focus-visible + span { outline:4px solid #f5a623; outline-offset:2px; }
-  .note { margin-top:0.5rem; line-height:1.4; }
+  /* ---------- configurator ---------- */
+  .config { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto 1fr; gap:var(--xxl) var(--section); }
+  .config > * { grid-column:2; min-width:0; }
+  .config > .stage { grid-column:1; grid-row:1 / 4; align-self:start; position:sticky; top:144px; }
+  legend, .step { display:block; padding:0; margin:0 0 var(--md); }
+  .flip { margin-top:var(--lg); }
+  .flip legend { margin-bottom:var(--sm); }
+  .chips { display:flex; gap:var(--sm); }
+  .chips label { position:relative; flex:1; min-width:0; }
+  .chips input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+  .chips span { display:flex; align-items:center; justify-content:center; gap:var(--xs); min-height:46px; padding:11px 15px;
+                border:2px solid transparent; border-radius:var(--r-pill); background:var(--canvas); box-shadow:inset 0 0 0 0 transparent;
+                outline:1px solid var(--hairline); outline-offset:-2px; }
+  .chips input:checked + span { border-color:var(--primary-focus); outline-color:transparent; }
+  .chips input:focus-visible + span { outline:2px solid var(--primary-focus); outline-offset:2px; }
+  .note { margin-top:var(--sm); color:var(--ink-muted-80); }
 
-  /* The see-through file input covers the whole box, so a tap or a dropped file lands on it. */
-  .upload { position:relative; display:flex; flex-direction:column; flex:1 1 0; min-height:12.25rem; max-height:19rem;
-            background:#fff; border:1.5px dashed #86a4ec; border-radius:1rem; padding:0.875rem; cursor:pointer; }
-  .upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; }
-  .inside { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; text-align:center; }
-  .cloud, .drop { display:none; }
-  .cloud .icon { width:2rem; height:2rem; }
-  .room .cloud { display:grid; place-items:center; width:3.25rem; height:3.25rem; margin-bottom:0.625rem; border-radius:1rem; background:var(--tint); color:var(--blue); }
-  @media (hover:hover) and (pointer:fine) { .room.wide .drop { display:block; margin-bottom:0.625rem; } }
-  .drop b { display:block; }
-  .go { display:flex; align-items:center; justify-content:center; gap:0.625rem; width:100%; min-height:max(44px, 3.125rem); border-radius:0.75rem;
-        background:var(--blue); color:#fff; font-size:1.1875rem; font-weight:700; line-height:1.2; }
-  .hint { margin-top:0.5rem; line-height:1.3; }
-  .upload:active .go { background:var(--blue-dark); }
-  .upload:focus-within { outline:4px solid #f5a623; outline-offset:2px; }
-  .upload.drag { background:var(--tint); border-color:var(--blue); }
-  .upload.disabled, .upload.disabled input { cursor:not-allowed; }
-  .upload.disabled { border-color:#a9b3c3; }
-  .upload.disabled .go { background:#69748a; }
+  /* The paper is the product here: it shows what the choices do, and carries the system's only shadow. */
+  .stage { display:grid; place-items:center; height:440px; }
+  .sheet { grid-area:1 / 1; height:100%; aspect-ratio:210 / 297; overflow:hidden; background:var(--canvas); box-shadow:var(--product-shadow);
+           transition:transform .5s cubic-bezier(.3,0,.1,1), opacity .3s; }
+  .sheet svg { display:block; width:100%; height:100%; }
+  .sheet .ink { transform-origin:105px 148px; transition:transform .5s cubic-bezier(.3,0,.1,1); }
+  .sheet.front { z-index:1; }
+  .sheet.back { opacity:0; }
+  .stage.long .sheet { transform:translateX(calc(-35% - 1px)) scale(.7); }
+  .stage.long .back { opacity:1; transform:translateX(calc(35% + 1px)) scale(.7); }
+  .stage.short .sheet { transform:translateY(calc(-24.75% - 1px)) scale(.495); }
+  .stage.short .back { opacity:1; transform:translateY(calc(24.75% + 1px)) scale(.495); }
+  .stage.actual .ink { transform:scale(1.32); }
 
-  .info { padding:0.75rem 0.875rem; border-radius:1rem; background:var(--tint); color:#3f4c61; line-height:1.35; }
-  .info b { display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem; color:var(--ink); }
-  .info .icon { width:1.125rem; height:1.125rem; color:var(--blue); }
-  .info > .icon { display:none; }
-  footer { padding:0.75rem 1rem; background:#fff; text-align:center; font-size:max(12px, 0.875rem); line-height:1.45; color:var(--soft); }
+  /* ---------- buttons ---------- */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--xs); padding:11px 22px; border:0; border-radius:var(--r-pill);
+         background:var(--primary); color:#fff; white-space:nowrap; cursor:pointer; transition:transform .15s; }
+  .btn:active, .upload:active .btn { transform:scale(.95); }
+  .btn:focus-visible { outline:2px solid var(--primary-focus); outline-offset:2px; }
+  .btn.large { padding:14px 28px; font:300 18px/1 var(--text); letter-spacing:0; }
+  .btn.ghost { padding:10px 21px; border:1px solid var(--primary-on-dark); background:transparent; color:var(--primary-on-dark); }
+  .dark .btn:focus-visible { outline-color:var(--primary-on-dark); }
+  .btn:disabled, .upload.disabled .btn { background:var(--surface-pearl); color:var(--ink-muted-48); outline:1px solid var(--hairline); outline-offset:-1px; transform:none; cursor:not-allowed; }
 
-  .progress { padding:1.5rem 1.25rem; text-align:center; }
-  .ticket { font-size:4.5rem; line-height:1.05; font-weight:750; margin:0.25rem 0 1rem; color:var(--blue); font-variant-numeric:tabular-nums; }
-  .state { font-size:1.5rem; font-weight:700; margin:0 0 0.25rem; }
-  .state.good::before, .state.bad::before { content:""; display:inline-block; width:1.625rem; height:1.625rem; margin-right:0.5rem;
-                                            vertical-align:-0.3rem; background-position:center; background-size:contain; background-repeat:no-repeat; }
-  .state.good { color:var(--good); }
-  .state.bad { color:var(--bad); }
-  .bar { height:6px; border-radius:3px; background:#dfe6f3; overflow:hidden; margin:1.25rem 0 0; }
-  .bar i { display:block; width:35%; height:100%; background:var(--blue); border-radius:3px; animation:slide 1.4s ease-in-out infinite; }
+  /* The see-through file input covers the whole card, so a tap or a dropped file lands on it. */
+  .upload { position:relative; display:flex; flex-direction:column; align-items:center; gap:var(--md); padding:var(--lg);
+            background:var(--canvas); border:1px solid var(--hairline); border-radius:var(--r-lg); text-align:center; }
+  .upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+  .upload:focus-within { outline:2px solid var(--primary-focus); outline-offset:2px; }
+  .upload.drag { border-color:transparent; outline:2px solid var(--primary-focus); outline-offset:-2px; }
+  .upload.disabled input { cursor:not-allowed; }
+  .upload .hint { color:var(--ink-muted-80); }
+  .drop { display:none; }
+  @media (hover:hover) and (pointer:fine) { .drop { display:block; } .upload.disabled .drop { display:none; } }
+
+  /* ---------- floating bar: keeps Upload in reach until the real button is on screen ---------- */
+  .sticky-bar { position:fixed; inset:auto 0 0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:var(--sm);
+                height:64px; padding:0 var(--xl); background:var(--frosted); border-top:1px solid var(--soft-line);
+                -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
+                transition:transform .25s, visibility .25s; }
+  .sticky-bar.away { transform:translateY(100%); visibility:hidden; }
+
+  /* ---------- progress ---------- */
+  .progress { flex:1; display:flex; align-items:center; }
+  .ticket { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--xs); width:200px; aspect-ratio:210 / 297;
+            margin-bottom:var(--xxl); background:var(--canvas); color:var(--ink); box-shadow:var(--product-shadow); }
+  .ticket .t-hero { font-variant-numeric:tabular-nums; }
+  .state { display:flex; align-items:center; gap:var(--sm); }
+  .state .icon { display:none; width:36px; height:36px; }
+  .state.good .ok, .state.bad .warn { display:block; }
+  .detail { margin-top:var(--sm); max-width:640px; text-wrap:balance; }
+  .bar { width:200px; height:4px; margin-top:var(--xl); border-radius:var(--r-pill); background:var(--ink-muted-80); overflow:hidden; }
+  .bar i { display:block; width:35%; height:100%; border-radius:var(--r-pill); background:var(--on-dark); animation:slide 1.4s ease-in-out infinite; }
   @keyframes slide { from { transform:translateX(-100%); } to { transform:translateX(290%); } }
-  @media (prefers-reduced-motion:reduce) { .bar i { animation:none; width:100%; opacity:.5; } }
-  button { width:100%; min-height:max(44px, 3.25rem); margin-top:1.25rem; border:0; border-radius:0.75rem; background:var(--blue);
-           color:#fff; font-family:inherit; font-size:1.125rem; font-weight:600; cursor:pointer; }
-  button:active { background:var(--blue-dark); }
-  button:focus-visible { outline:4px solid #f5a623; outline-offset:3px; }
-  button.plain { background:#fff; color:var(--blue); border:2px solid var(--blue); margin-top:0.75rem; }
+  .actions { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--md); margin-top:var(--xl); }
 
-  .compact header { padding:0.5rem 1rem; }
-  .compact .logo { width:2.375rem; height:2.375rem; }
-  .compact main { padding:0.625rem 0.75rem; }
-  .compact #start { gap:0.625rem; }
-  .compact .card, .compact .upload { padding:0.75rem; }
-  .compact legend, .compact .step { margin-bottom:0.625rem; }
-  .compact .choices.tall span { flex-direction:row; gap:0.5rem; min-height:max(44px, 2.875rem); }
-  .compact #flipBox { margin-top:0.625rem; }
-  .compact .size { margin-top:0.75rem; padding-top:0.625rem; }
-  .compact .note { margin-top:0.375rem; line-height:1.3; }
-  .compact .upload { min-height:8.25rem; }
-  .compact .info { display:flex; align-items:center; gap:0.5rem; padding:0.5rem 0.75rem; }
-  .compact .info > .icon { display:block; }
-  .compact .info b { display:none; }
-  .compact footer { padding:0.5rem 1rem; line-height:1.35; }
+  footer { padding:64px 0; background:var(--canvas-parchment); color:var(--ink-muted-80); }
+  footer p + p { margin-top:var(--xs); }
 
-  .tight header { padding:0.25rem 0.75rem; }
-  .tight .logo { width:1.75rem; height:1.75rem; border-radius:0.5rem; }
-  .tight .title p { display:none; }
-  .tight main { padding:0.375rem 0.5rem; }
-  .tight #start { gap:0.375rem; }
-  .tight .card, .tight .upload { padding:0.375rem 0.5rem; }
-  .tight legend, .tight .step { margin-bottom:0.25rem; }
-  .tight #flipBox { margin-top:0.25rem; }
-  .tight .size { margin-top:0.375rem; padding-top:0.25rem; }
-  .tight .note { margin-top:0.125rem; line-height:1.2; }
-  .tight .upload { min-height:calc(44px + 4.375rem); }
-  .tight .hint { margin-top:0.25rem; }
-  .tight .info { padding:0.125rem 0.5rem; }
-  .tight footer { padding:0.125rem 0.5rem; line-height:1.25; }
-
-  @media (min-width:640px) and (min-height:560px) { /* tablets and computers: a card in the middle */
-    body { background:#e3e8f3; }
-    .app { width:35rem; min-height:min(100vh - 2rem, 54rem); margin:1rem auto; overflow:hidden; border-radius:1.25rem; box-shadow:0 10px 40px rgba(30,50,110,.14); }
+  /* ---------- the spec's breakpoints ---------- */
+  @media (max-width:1068px) { .t-hero { font-size:40px; } }
+  @media (max-width:833px) {
+    .config { grid-template-columns:minmax(0, 480px); grid-template-rows:none; justify-content:center; gap:var(--xl); }
+    .config > *, .config > .stage { grid-column:1; grid-row:auto; }
+    .config > .stage { position:static; order:1; width:100%; height:280px; margin:var(--md) 0; }
+    .config > .last { order:2; }
+  }
+  @media (max-width:735px) { :root { --tile:var(--xxl); } }
+  @media (max-width:640px) {
+    :root { --gutter:var(--md); }
+    .t-hero, .t-display { font-size:34px; }
+    .t-lead { font:400 17px/1.47 var(--text); letter-spacing:-.374px; }
+    .hero { padding:var(--xxl) 0 var(--xl); }
+    .hero + .tile { padding-top:var(--xl); }
+    .sticky-bar { padding:0 var(--md); }
+    .ticket { width:160px; margin-bottom:var(--xl); }
+  }
+  @media (max-width:419px) { .t-hero, .t-display { font-size:28px; } .ticket .t-hero { font-size:56px; } }
+  @media (max-height:480px) { .global-nav { position:static; } .sub-nav { top:0; } }
+  @media (prefers-reduced-motion:reduce) {
+    *, *::before { transition:none !important; }
+    .bar i { animation:none; width:100%; opacity:.5; }
   }
 </style>
 </head>
@@ -146,80 +185,121 @@
   <symbol id="i-short" viewBox="0 0 24 24"><path d="M6 7h12v14H6zM6 3h12"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-actual" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v3M10 8v4M14 8v3M18 8v4"/></symbol>
-  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v5h16v-5"/></symbol>
   <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7z"/></symbol>
-  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-9.96 6 6 0 0 1 11.5 1.5A4.3 4.3 0 0 1 17.5 18M12 20v-8M8.8 15l3.2-3.2 3.2 3.2"/></symbol>
-  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.8v.01"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 9.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5.5M12 16.5v.01"/></symbol>
 </svg>
-<div class="app">
-<header>
-  <span class="logo"><svg class="icon" aria-hidden="true"><use href="#i-printer"/></svg></span>
-  <div class="title">
-    <h1>Print Bot</h1>
-    <p class="soft small">Simple. Fast. Ready to print.</p>
-  </div>
-  <p id="printer" class="printer" role="status"><span class="hide">Printer: </span><span id="printerText">Checking</span></p>
-</header>
-<main>
-  <section id="start">
-    <div id="error" class="error" role="alert" hidden></div>
-    <div class="card">
+
+<div class="global-nav t-nav"><div class="wrap">
+  <svg class="icon" aria-hidden="true"><use href="#i-printer"/></svg>IIHMR Startups
+</div></div>
+<header class="sub-nav"><div class="wrap">
+  <span class="t-tagline">Print Bot</span>
+  <p id="printer" class="printer t-utility" role="status">
+    <svg class="icon ok" aria-hidden="true"><use href="#i-ok"/></svg><svg class="icon warn" aria-hidden="true"><use href="#i-warn"/></svg>
+    <span id="printerText">Checking printer</span>
+  </p>
+</div></header>
+
+<main id="start">
+  <div id="error" class="error dark" role="alert" hidden><div class="wrap">
+    <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><p id="errorText"></p>
+  </div></div>
+
+  <section class="tile light hero"><div class="wrap stack">
+    <h1 class="t-hero">Simple. Fast. Ready to print.</h1>
+    <p class="t-lead">Choose how it prints, then upload your file.</p>
+  </div></section>
+
+  <section class="tile parchment"><div class="wrap config">
+    <div id="stage" class="stage" aria-hidden="true">
+      <div class="sheet front"><svg viewBox="0 0 210 297"><g class="ink">
+        <path d="M24 34h104" stroke="#1d1d1f" stroke-width="9"/>
+        <path d="M24 52h70" stroke="#7a7a7a" stroke-width="4"/>
+        <path d="M24 72h162v92H24z" fill="#e0e0e0"/><circle cx="152" cy="98" r="10" fill="#fff"/>
+        <path d="M24 164v-22l38-38 34 34 20-18 44 44z" fill="#7a7a7a"/>
+        <path d="M24 184h162M24 196h162M24 208h154M24 220h162M24 232h96M24 252h162M24 264h130" stroke="#ccc" stroke-width="4"/>
+      </g></svg></div>
+      <div class="sheet back"><svg viewBox="0 0 210 297"><g class="ink">
+        <path d="M24 32h162M24 44h150M24 56h162M24 68h110" stroke="#ccc" stroke-width="4"/>
+        <path d="M24 94h76" stroke="#1d1d1f" stroke-width="6"/>
+        <path d="M24 110h162v84H24zM24 131h162M24 152h162M24 173h162M78 110v84M132 110v84" fill="none" stroke="#7a7a7a" stroke-width="1.5"/>
+        <path d="M24 216h162M24 228h154M24 240h162M24 252h162M24 264h80" stroke="#ccc" stroke-width="4"/>
+      </g></svg></div>
+    </div>
+
+    <div>
       <fieldset>
-        <legend><b>Step 1:</b> Select the sides</legend>
-        <div class="choices tall">
+        <legend class="t-tagline">Step 1: Select the sides</legend>
+        <div class="chips t-caption">
           <label><input type="radio" name="sides" value="one" autocomplete="off" checked><span><svg class="icon" aria-hidden="true"><use href="#i-one"/></svg>One side</span></label>
           <label><input type="radio" name="sides" value="both" autocomplete="off"><span><svg class="icon" aria-hidden="true"><use href="#i-both"/></svg>Both sides</span></label>
         </div>
       </fieldset>
-      <fieldset id="flipBox" hidden>
-        <legend>Flip <span id="flipNote" class="tip soft small">Turns like a book</span></legend>
-        <div class="choices">
+      <fieldset id="flipBox" class="flip" hidden>
+        <legend class="t-strong">Flip</legend>
+        <div class="chips t-caption">
           <label><input type="radio" name="flip" value="long" autocomplete="off" checked><span><svg class="icon" aria-hidden="true"><use href="#i-long"/></svg>Long edge</span></label>
           <label><input type="radio" name="flip" value="short" autocomplete="off"><span><svg class="icon" aria-hidden="true"><use href="#i-short"/></svg>Short edge</span></label>
         </div>
+        <p id="flipNote" class="note t-caption">Turns like a book</p>
       </fieldset>
-      <div class="size"><fieldset>
-        <legend><b>Step 2:</b> Select size</legend>
-        <div class="choices tall">
-          <label><input type="radio" name="size" value="fit" autocomplete="off" checked><span><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg>Fit to page</span></label>
-          <label><input type="radio" name="size" value="actual" autocomplete="off"><span><svg class="icon" aria-hidden="true"><use href="#i-actual"/></svg>Actual size</span></label>
-        </div>
-        <p id="sizeNote" class="note soft small" hidden>Pages larger than A4 will be cut off. Photos always fit the page.</p>
-      </fieldset></div>
     </div>
-    <label id="upload" class="upload disabled">
-      <span class="step"><b>Step 3:</b> Upload file</span>
-      <span class="inside">
-        <span class="cloud"><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg></span>
-        <span class="drop"><b>Drop your file here</b><span class="soft small">or choose one from this computer</span></span>
-        <span class="go"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload a file</span>
-        <span id="hint" class="hint soft small">PDF, Word, JPG, PNG · Maximum 10 MB</span>
-      </span>
-      <input id="file" type="file" disabled aria-label="Upload a file" aria-describedby="hint"
-        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-    </label>
-    <div class="info small">
-      <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
-      <b><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>Printing information</b>
-      <span>A4 · Black and white · Files deleted after printing</span>
-    </div>
-  </section>
 
-  <section id="progress" class="card progress" hidden>
-    <div id="ticketBox" hidden>
-      <div class="soft">Your ticket number</div>
-      <div id="ticket" class="ticket"></div>
+    <fieldset>
+      <legend class="t-tagline">Step 2: Select size</legend>
+      <div class="chips t-caption">
+        <label><input type="radio" name="size" value="fit" autocomplete="off" checked><span><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg>Fit to page</span></label>
+        <label><input type="radio" name="size" value="actual" autocomplete="off"><span><svg class="icon" aria-hidden="true"><use href="#i-actual"/></svg>Actual size</span></label>
+      </div>
+      <p id="sizeNote" class="note t-caption" hidden>Pages larger than A4 will be cut off. Photos always fit the page.</p>
+    </fieldset>
+
+    <div class="last">
+      <h2 class="step t-tagline">Step 3: Upload file</h2>
+      <div id="upload" class="upload disabled">
+        <span class="drop t-strong">Drop your file here</span>
+        <span id="go" class="btn large" aria-hidden="true">Upload a file</span>
+        <span id="hint" class="hint t-caption">PDF, Word, JPG, PNG · Maximum 10 MB</span>
+        <input id="file" type="file" disabled aria-label="Upload a file" aria-describedby="hint"
+          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      </div>
     </div>
-    <div aria-live="polite">
-      <p id="state" class="state"></p>
-      <p id="detail" class="soft"></p>
-    </div>
-    <div id="bar" class="bar"><i></i></div>
-    <button id="retry" type="button" hidden>Try again</button>
-    <button id="again" type="button" hidden>Print another file</button>
-  </section>
+  </div></section>
+
+  <section class="tile dark"><div class="wrap stack">
+    <h2 class="t-display">Files deleted after printing.</h2>
+    <p class="t-lead">A4 · Black and white</p>
+  </div></section>
 </main>
-<footer>Made by Yours truly<br>Shivam Verma for IIHMR Startups</footer>
+
+<main id="progress" class="progress tile dark" hidden><div class="wrap stack">
+  <div id="ticketBox" class="ticket" hidden>
+    <span class="t-caption">Your ticket number</span>
+    <span id="ticket" class="t-hero"></span>
+  </div>
+  <div class="stack" aria-live="polite">
+    <h1 id="stateBox" class="state t-display">
+      <svg class="icon ok" aria-hidden="true"><use href="#i-ok"/></svg><svg class="icon warn" aria-hidden="true"><use href="#i-warn"/></svg>
+      <span id="state"></span>
+    </h1>
+    <p id="detail" class="detail t-lead"></p>
+  </div>
+  <div id="bar" class="bar"><i></i></div>
+  <div id="actions" class="actions">
+    <button id="retry" class="btn t-body" type="button" hidden>Try again</button>
+    <button id="again" class="btn t-body" type="button" hidden>Print another file</button>
+  </div>
+</div></main>
+
+<footer class="t-fine"><div class="wrap stack">
+  <p>Made by Yours truly</p>
+  <p>Shivam Verma for IIHMR Startups</p>
+</div></footer>
+
+<div id="stickyBar" class="sticky-bar away">
+  <span id="summary">Checking printer</span>
+  <button id="barUpload" class="btn t-body" type="button" disabled>Upload</button>
 </div>
 
 <script>
@@ -239,6 +319,8 @@
   var view = 'start';     // start, upload, status, finished
   var job = null;         // { id, data, sides, flip, size }
   var timer = null;
+  var printerOnline = null; // null until the first answer
+  var uploadBelow = false;  // the Upload button is further down than the screen shows
 
   function $(id) { return document.getElementById(id); }
   function chosen(name) { return document.querySelector('input[name=' + name + ']:checked').value; }
@@ -285,46 +367,33 @@
 
   // kind: on, off, or '' when the page cannot tell
   function setPrinter(kind, text) {
-    $('printer').className = 'printer ' + kind;
+    $('printer').className = 'printer t-utility ' + kind;
     if ($('printerText').textContent !== text) $('printerText').textContent = text;
   }
 
-  function showPrinter(online) {
-    setPrinter(online ? 'on' : 'off', online ? 'Ready' : 'Offline');
-    $('hint').textContent = online ? FORMATS : 'Not available until the printer is back';
-    $('file').disabled = !online;
-    $('upload').classList.toggle('disabled', !online);
+  function showPrinter(on) {
+    printerOnline = on;
+    setPrinter(on ? 'on' : 'off', on ? 'Printer ready' : 'Printer offline');
+    $('hint').textContent = on ? FORMATS : 'Not available until the printer is back';
+    $('file').disabled = $('barUpload').disabled = !on;
+    $('upload').classList.toggle('disabled', !on);
+    showChoices();
   }
 
-  // Picks the largest text and layout that fit the screen without scrolling. It measures with
-  // every option showing, so nothing changes size while the student is choosing.
-  function fit() {
-    if ($('start').hidden) return;
-    var root = document.documentElement, flip = $('flipBox').hidden, note = $('sizeNote').hidden;
-    var widest = Math.max(12, Math.min(16, root.clientWidth * 16 / 375));
-    var steps = [['', 16], ['compact', 16], ['compact', 15.5], ['compact', 15], ['compact', 14.5],
-      ['compact', 14], ['compact', 13.5], ['compact', 13], ['compact tight', 13], ['compact tight', 12.5], ['compact tight', 12]];
-    function use(step) {
-      root.className = step[0];
-      root.style.fontSize = Math.min(step[1], widest) + 'px';
+  // Redraws everything that depends on the chosen options: notes, paper and bar.
+  function showChoices() {
+    var both = chosen('sides') === 'both', short = chosen('flip') === 'short', actual = chosen('size') === 'actual';
+    show('flipBox', both);
+    show('sizeNote', actual);
+    $('flipNote').textContent = short ? 'Turns like a notepad' : 'Turns like a book';
+    $('stage').className = 'stage' + (both ? short ? ' short' : ' long' : '') + (actual ? ' actual' : '');
+    if (printerOnline !== null) {
+      $('summary').textContent = !printerOnline ? 'Upload is not available'
+        : (both ? 'Both sides' : 'One side') + ' \u00b7 ' + (actual ? 'Actual size' : 'Fit to page');
     }
-    $('upload').classList.remove('room', 'wide');
-    show('flipBox', true);
-    show('sizeNote', true);
-    var fits = steps.some(function (step) { use(step); return root.scrollHeight <= root.clientHeight; });
-    if (!fits) use(steps[1]); // for example a phone on its side: scroll at a readable size
-    $('flipBox').hidden = flip;
-    $('sizeNote').hidden = note;
-    fillUpload();
   }
 
-  // The upload box takes the height that is left. Shows its icon and drop text only when there is room.
-  function fillUpload() {
-    var rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    var height = $('upload').clientHeight / rem;
-    $('upload').classList.toggle('room', height >= 12);
-    $('upload').classList.toggle('wide', height >= 15.5);
-  }
+  function placeBar() { $('stickyBar').classList.toggle('away', $('start').hidden || !uploadBelow); }
 
   function showStart(message) {
     view = 'start';
@@ -334,23 +403,27 @@
     show('start', true);
     show('progress', false);
     show('error', !!message);
-    $('error').textContent = message || '';
-    fit();
+    $('errorText').textContent = message || '';
+    placeBar();
+    window.scrollTo(0, 0);
     checkPrinter();
   }
 
   function showProgress(state, detail, options) {
     options = options || {};
+    if (!$('start').hidden) window.scrollTo(0, 0);
     show('start', false);
     show('progress', true);
+    placeBar();
     // Only touch changed text, so screen readers do not repeat it.
     if ($('state').textContent !== state) $('state').textContent = state;
     if ($('detail').textContent !== detail) $('detail').textContent = detail;
-    $('state').className = 'state ' + (options.tone || '');
+    $('stateBox').className = 'state t-display ' + (options.tone || '');
     show('bar', !!options.busy);
     show('retry', !!options.retry);
     show('again', !!options.again);
-    $('again').className = options.retry ? 'plain' : '';
+    show('actions', !!(options.retry || options.again));
+    $('again').className = 'btn t-body' + (options.retry ? ' ghost' : '');
     $('again').textContent = options.again || '';
     show('ticketBox', !!options.ticket);
     if (options.ticket) $('ticket').textContent = options.ticket;
@@ -364,6 +437,7 @@
     }, function () {
       if (view !== 'start') return;
       setPrinter('', 'No connection');
+      if (printerOnline === null) $('summary').textContent = 'Upload is not available';
       $('hint').textContent = 'Cannot reach the printing service. Check your internet.';
     }).then(function () {
       if (view === 'start') later(checkPrinter, PRINTER_EVERY);
@@ -466,7 +540,7 @@
   }
 
   function render(r) {
-    setPrinter(r.online ? 'on' : 'off', r.online ? 'Online' : 'Offline');
+    setPrinter(r.online ? 'on' : 'off', r.online ? 'Printer online' : 'Printer offline');
 
     if (r.status === 'Printed') {
       view = 'finished';
@@ -510,19 +584,14 @@
     if (view === 'start') later(checkPrinter, 0);
   });
 
-  document.querySelectorAll('input[name=sides], input[name=flip]').forEach(function (input) {
-    input.addEventListener('change', function () {
-      show('flipBox', chosen('sides') === 'both');
-      $('flipNote').textContent = chosen('flip') === 'short' ? 'Turns like a notepad' : 'Turns like a book';
-      fillUpload();
-    });
-  });
-  document.querySelectorAll('input[name=size]').forEach(function (input) {
-    input.addEventListener('change', function () {
-      show('sizeNote', chosen('size') === 'actual');
-      fillUpload();
-    });
-  });
+  document.querySelectorAll('input[type=radio]').forEach(function (input) { input.addEventListener('change', showChoices); });
+  $('barUpload').addEventListener('click', function () { $('file').click(); });
+  new IntersectionObserver(function (entries) {
+    var e = entries[entries.length - 1];
+    uploadBelow = !e.isIntersecting && e.boundingClientRect.top > 0;
+    placeBar();
+  }, { rootMargin: '0px 0px -64px 0px' }).observe($('go'));
+
   // A file dropped outside the upload box would otherwise replace this page.
   ['dragover', 'drop'].forEach(function (type) {
     document.addEventListener(type, function (e) {
@@ -534,8 +603,7 @@
     });
   });
   $('file').addEventListener('dragleave', function () { $('upload').classList.remove('drag'); });
-  window.addEventListener('resize', fit);
-  fit();
+  showChoices(); // some browsers keep the choices when the page is reopened
 
   $('file').addEventListener('change', onFile);
   $('retry').addEventListener('click', upload);
